@@ -32,13 +32,15 @@ func getEvent(context *gin.Context) {
 }
 
 func createEvent(context *gin.Context) {
+	userID := context.GetInt64("userID")
+
 	var event models.Event
 	if err := context.ShouldBindJSON(&event); err != nil {
 		context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	// event.ID = len(models.GetAllEvents()) + 1
-	event.UserID = 1 // later get from token
+	event.UserID = userID
 	event.Save()
 	context.JSON(http.StatusCreated, event)
 }

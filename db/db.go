@@ -21,6 +21,16 @@ func InitDB() {
 }
 
 func createTable() {
+	createUsersTableSQL := `
+	CREATE TABLE IF NOT EXISTS users (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		email TEXT UNIQUE NOT NULL,
+		password TEXT NOT NULL);`
+	_, err := DB.Exec(createUsersTableSQL)
+	if err != nil {
+		panic("Failed to create users table: " + err.Error())
+	}
+
 	createEventTableSQL := `
 	CREATE TABLE IF NOT EXISTS events (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,9 +38,10 @@ func createTable() {
 		description TEXT NOT NULL,
 		dateTime DATETIME NOT NULL,
 		location TEXT NOT NULL,
-		userId INTEGER);`
+		userId INTEGER,
+		FOREIGN KEY (userId) REFERENCES users(id));`
 
-	_, err := DB.Exec(createEventTableSQL)
+	_, err = DB.Exec(createEventTableSQL)
 	if err != nil {
 		panic("Failed to create events table: " + err.Error())
 	}
