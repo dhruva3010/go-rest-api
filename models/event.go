@@ -14,7 +14,7 @@ type Event struct {
 	Description string    `json:"description" binding:"required"`
 	DateTime    time.Time `json:"dateTime" binding:"required"`
 	Location    string    `json:"location" binding:"required"`
-	UserID      int
+	UserID      int64
 }
 
 func (e *Event) UnmarshalJSON(data []byte) error {
@@ -44,12 +44,17 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 	return fmt.Errorf("invalid dateTime %q; use e.g. 2026-06-12T12:10:55.002 or 2026-06-12T12:10:55Z", aux.DateTime)
 }
 
-func (e Event) Save() {
+func (e *Event) Save() {
 	query := "INSERT INTO events (name, description, dateTime, location, userId) VALUES (?, ?, ?, ?, ?)"
-	_, err := db.DB.Exec(query, e.Name, e.Description, e.DateTime, e.Location, e.UserID)
+	result, err := db.DB.Exec(query, e.Name, e.Description, e.DateTime, e.Location, e.UserID)
 	if err != nil {
 		panic("Failed to save event: " + err.Error())
 	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		panic("Failed to get last insert id: " + err.Error())
+	}
+	e.ID = int(id)
 }
 
 func (e Event) Update() error {
@@ -79,7 +84,7 @@ func GetAllEvents() ([]Event, error) {
 		var description string
 		var dateTime time.Time
 		var location string
-		var userId int
+		var userId int64
 		rows.Scan(&id, &name, &description, &dateTime, &location, &userId)
 		events = append(events, Event{ID: id, Name: name, Description: description, DateTime: dateTime, Location: location, UserID: userId})
 	}
@@ -95,4 +100,28 @@ func GetEventById(id int64) (*Event, error) {
 		return nil, err
 	}
 	return &event, nil
+}
+
+func (e *Event) Register(userID int64) error {
+	query := "INSERT INTO registrations (eventId, userId) VALUES (?, ?)"
+	stmt, err := db.DB.Prepare(query)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	_, err = stmt.Exec(e.ID, userID)
+	return err
+}
+
+func (e *Event) CancelRegistration(userID int64) error {
+	query := "DELETE FROM registrations WHERE eventId = ? AND userId = ?"
+	stmt, err := db.DB.Prepare(query)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	_, err = stmt.Exec(e.ID, userID)
+	return err
 }
